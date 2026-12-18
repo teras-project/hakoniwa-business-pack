@@ -1,0 +1,41 @@
+name: Check Windows preflight on a hosted runner
+on:
+  push:
+    branches: [bench/windows-preflight]
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run Foundation unit tests
+        run: python -m unittest tools/test_foundation.py -v
+      - name: Verify the real Windows shell before and after VS initialization
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:HAKONIWA_WORK_DIR = Join-Path $env:RUNNER_TEMP 'preflight'
+          $recipe = 'recipes/examples/mujoco-turtlebot3-wall-follower.yaml'
+          $root = $env:VCPKG_INSTALLATION_ROOT
+          if (-not $root) { $root = 'C:\vcpkg' }
+          python tools/foundation.py toolchain --recipe-id mujoco-turtlebot3-wall-follower --vcpkg-root $root
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot register installed vcpkg' }
+          $result = python tools/foundation.py windows-preflight --recipe $recipe --json
+          $code = $LASTEXITCODE
+          Write-Output $result
+          if ($code -ne 1 -or ($result | ConvertFrom-Json).toolchain.status -ne 'SATISFIED') { throw 'Expected a registration and an uninitialized shell' }
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=amd64 -host_arch=amd64'
+          cmake --version
+          Write-Output "VS $env:VisualStudioVersion, target $env:VSCMD_ARG_TGT_ARCH"
+          python tools/foundation.py windows-preflight --recipe $recipe
+          if ($LASTEXITCODE -ne 0) { throw 'Expected a usable x64 developer shell' }
+          if (Test-Path "$env:HAKONIWA_WORK_DIR\foundation\install") { throw 'Created install directory' }
