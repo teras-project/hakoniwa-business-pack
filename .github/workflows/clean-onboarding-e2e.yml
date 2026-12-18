@@ -9,7 +9,7 @@ on:
       - 'recipes/**'
       - 'tools/**'
   push:
-    branches: [main]
+    branches: ["bench/clean-onboarding/**"]
     paths:
       - '.github/workflows/clean-onboarding-e2e.yml'
       - 'catalog/**'
