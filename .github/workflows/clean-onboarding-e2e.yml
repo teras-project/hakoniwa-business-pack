@@ -27,8 +27,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: clean-onboarding-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: warm-onboarding-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   clean-onboarding:
